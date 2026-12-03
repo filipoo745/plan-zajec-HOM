@@ -1,0 +1,1417 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan zajęć</title>
+<style>
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efede7;
+  --text: #1d2420;
+  --muted: #5d665f;
+  --line: #dedbd2;
+  --accent: #1f6f5c;
+  --accent-ink: #ffffff;
+  --danger: #b3261e;
+  --warn-bg: #fff3d6;
+  --warn-ink: #6b4a00;
+  --now: #d1383b;
+  --radius: 10px;
+  --hour: 56px;
+  --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131815; --surface: #1b221e; --surface-2: #232b26; --text: #e8ece9;
+    --muted: #9aa59d; --line: #2e3832; --accent: #4fb99d; --accent-ink: #0b1511;
+    --danger: #ff8a80; --warn-bg: #3a2f10; --warn-ink: #ffd98a; --now: #ff6b6e;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
+  }
+}
+* { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { max-width: 1280px; margin: 0 auto; padding: 16px; }
+.topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nav { display: flex; align-items: center; gap: 6px; }
+.range { font-weight: 600; min-width: 190px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  padding: 8px 12px; cursor: pointer; min-height: 40px; transition: background .12s, transform .06s;
+}
+.btn:hover { background: var(--surface-2); }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--danger); }
+.btn.icon { width: 40px; padding: 0; display: grid; place-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; padding: 8px 12px; min-height: 38px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+select.btn { padding-right: 8px; }
+
+.calendar { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.cal-scroll { overflow: auto; max-height: calc(100vh - 150px); min-height: 420px; }
+.grid { display: grid; position: relative; }
+.head { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.head-cell { padding: 8px 6px; text-align: center; border-left: 1px solid var(--line); }
+.head-cell .dow { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.head-cell .dom { font-size: 18px; font-weight: 600; }
+.head-cell.today .dom { background: var(--accent); color: var(--accent-ink); border-radius: 999px; display: inline-block; min-width: 32px; padding: 0 6px; }
+.head-cell button { all: unset; cursor: pointer; display: block; width: 100%; }
+.head-cell button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.gutter { position: relative; }
+.gutter .hlabel { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.daycol {
+  position: relative; border-left: 1px solid var(--line); cursor: cell;
+  background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 100% var(--hour);
+}
+.daycol.today { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+.nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--now); z-index: 3; pointer-events: none; }
+.nowline::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
+
+.lesson {
+  position: absolute; z-index: 2; text-align: left; cursor: pointer; overflow: hidden;
+  border: 0; border-left: 4px solid var(--c); border-radius: 6px; padding: 3px 6px;
+  background: color-mix(in srgb, var(--c) 20%, var(--surface));
+  color: var(--text); font-size: 12.5px; line-height: 1.3;
+  box-shadow: 0 1px 2px rgba(0,0,0,.12);
+}
+.lesson:hover { filter: brightness(.97); z-index: 4; }
+.lesson .l-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11.5px; }
+.lesson .l-name { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lesson .l-room { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lesson.conflict { box-shadow: 0 0 0 2px var(--danger); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; background: var(--c); display: inline-block; }
+.empty-hint { padding: 10px 14px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); padding: 0; width: min(520px, calc(100vw - 24px)); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+dialog::backdrop { background: rgba(10,14,12,.5); }
+.dlg-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.dlg-h h2 { font-size: 17px; margin: 0; }
+.dlg-b { padding: 16px 18px; display: grid; gap: 12px; max-height: calc(100vh - 220px); overflow: auto; }
+.dlg-f { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); justify-content: flex-end; flex-wrap: wrap; }
+.dlg-f .spacer { margin-right: auto; }
+label.f { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+label.f > input, label.f > select, label.f > textarea {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; color: var(--text); font-size: 15px; min-height: 40px; width: 100%;
+}
+label.f > textarea { min-height: 64px; resize: vertical; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row3 { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
+.check { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: 14px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.warn[hidden] { display: none; }
+.err { color: var(--danger); font-size: 13px; min-height: 1.2em; }
+
+#dManage { width: min(820px, calc(100vw - 24px)); }
+.lists { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.lists h3 { margin: 0 0 8px; font-size: 14px; }
+.lists ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.lists li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.lists li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lists li input[type=color] { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.lists li button { border: 0; background: none; cursor: pointer; color: var(--danger); padding: 6px; min-width: 40px; min-height: 40px; border-radius: 6px; }
+.lists li button:hover { background: var(--surface-2); }
+.addrow { display: flex; gap: 6px; }
+.addrow input[type=text] { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.muted { color: var(--muted); font-size: 13px; }
+
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(20px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.show.act { pointer-events: auto; }
+.toast-btn { border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; margin-left: 14px; padding: 4px 6px; min-height: 32px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.lesson.cancelled { opacity: .72; border-left-style: dashed; background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--c) 16%, transparent) 6px 12px), var(--surface); }
+.lesson.cancelled .l-name { text-decoration: line-through; }
+.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.chk input { width: 16px; height: 16px; accent-color: var(--accent); }
+.check input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); }
+fieldset.scope { border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: 8px 12px 10px; display: grid; gap: 6px; }
+fieldset.scope[hidden] { display: none; }
+fieldset.scope legend { font-size: 13px; color: var(--muted); padding: 0 6px; }
+.sumbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.sumbar .seg { align-self: flex-end; }
+.monthf { display: flex; gap: 6px; align-items: center; }
+.monthf[hidden] { display: none; }
+.monthf select { min-width: 170px; text-transform: capitalize; }
+#dSummary { width: min(860px, calc(100vw - 24px)); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.card-v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.card-k { font-size: 12px; color: var(--muted); }
+#sumStats section { margin-bottom: 16px; }
+#sumStats h3 { font-size: 14px; margin: 0 0 6px; }
+table.st { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.st th, table.st td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+table.st th:first-child, table.st td:first-child { text-align: left; font-weight: 500; }
+table.st thead th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.clist, .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.clist li { padding: 6px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.log li { display: grid; grid-template-columns: 112px 100px 1fr; gap: 10px; align-items: baseline; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.lm { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.badge { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; text-align: center; background: var(--surface-2); border: 1px solid var(--line); }
+.b-cancel, .b-delete { color: var(--danger); }
+.b-add, .b-restore { color: var(--accent); }
+@media (max-width: 720px) {
+  .log li { grid-template-columns: 1fr; gap: 2px; }
+}
+.laneline { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--line); pointer-events: none; z-index: 1; }
+.lane-heads { display: flex; gap: 2px; margin-top: 4px; }
+.lane-h { flex: 1; min-width: 0; font-size: 11px; line-height: 1.5; color: var(--muted); text-align: center; border-bottom: 2px solid var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.auth[hidden] { display: none; }
+.auth-card { width: min(380px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 24px; display: grid; gap: 14px; }
+.sync { font-size: 13px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.lists li input.nm-input { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; }
+.lists li input.nm-input:hover, .lists li input.nm-input:focus { border-color: var(--line); background: var(--surface); }
+.lists li input[type=color]:disabled { cursor: not-allowed; opacity: .6; }
+table.users td, table.users th { text-align: left; }
+table.users select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 36px; max-width: 100%; }
+@media (max-width: 720px) {
+  .app { padding: 10px; }
+  .range { min-width: 0; flex: 1; }
+  .nav { width: 100%; }
+  .lists { grid-template-columns: 1fr; }
+  .row3 { grid-template-columns: 1fr 1fr; }
+  .row3 > :first-child { grid-column: 1 / -1; }
+  .cal-scroll { max-height: calc(100vh - 230px); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="auth" id="auth" hidden>
+  <form id="fAuth" class="auth-card" novalidate>
+    <h1>Plan zajęć</h1>
+    <p class="muted" style="margin:0">Zaloguj się kontem korepetytora.</p>
+    <label class="f">E-mail <input type="email" id="aEmail" autocomplete="username" required></label>
+    <label class="f">Hasło <input type="password" id="aPass" autocomplete="current-password" required></label>
+    <div class="err" id="aErr" role="alert"></div>
+    <button class="btn primary" type="submit" id="aBtn">Zaloguj</button>
+  </form>
+</div>
+<div class="app" id="app">
+  <header class="topbar">
+    <h1>Plan zajęć</h1>
+    <div class="toolbar">
+      <span class="muted" id="syncState" role="status" aria-live="polite"></span>
+      <div class="seg" role="group" aria-label="Widok">
+        <button type="button" id="vWeek" aria-pressed="true">Tydzień</button>
+        <button type="button" id="vDay" aria-pressed="false">Dzień</button>
+      </div>
+      <label class="sr" for="roomFilter">Filtr sali</label>
+      <select id="roomFilter" class="btn"></select>
+      <label class="sr" for="teacherFilter">Filtr nauczyciela</label>
+      <select id="teacherFilter" class="btn" hidden></select>
+      <label class="btn chk"><input type="checkbox" id="showCancelled" checked> Odwołane</label>
+      <button type="button" class="btn" id="btnSummary">Podsumowanie</button>
+      <button type="button" class="btn" id="btnManage">Sale i uczniowie</button>
+      <button type="button" class="btn" id="btnUsers" hidden>Użytkownicy</button>
+      <button type="button" class="btn" id="btnBackup">Kopia danych</button>
+      <button type="button" class="btn" id="btnLogout" hidden>Wyloguj</button>
+      <button type="button" class="btn primary" id="btnAdd">+ Dodaj zajęcia</button>
+    </div>
+  </header>
+
+  <div class="nav" style="margin-bottom:12px">
+    <button type="button" class="btn icon" id="prev" aria-label="Poprzedni okres">‹</button>
+    <button type="button" class="btn" id="today">Dziś</button>
+    <button type="button" class="btn icon" id="next" aria-label="Następny okres">›</button>
+    <div class="range" id="range" aria-live="polite"></div>
+  </div>
+
+  <main class="calendar">
+    <div class="cal-scroll" id="scroll"><div class="grid" id="grid"></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="empty-hint" id="hint" hidden>Kliknij w wolne miejsce w kalendarzu albo „+ Dodaj zajęcia”, żeby wpisać pierwsze zajęcia.</div>
+  </main>
+</div>
+
+<!-- Lesson dialog -->
+<dialog id="dLesson" aria-labelledby="dLessonTitle">
+  <form id="fLesson" novalidate>
+    <div class="dlg-h"><h2 id="dLessonTitle">Nowe zajęcia</h2>
+      <button type="button" class="btn icon" data-close aria-label="Zamknij">✕</button></div>
+    <div class="dlg-b">
+      <div class="warn" id="roBanner" hidden></div>
+      <div class="warn" id="cancelBanner" hidden></div>
+      <label class="f">Uczeń
+        <input id="fStudent" list="studentList" autocomplete="off" required placeholder="Wybierz lub wpisz nowego">
+      </label>
+      <datalist id="studentList"></datalist>
+      <div class="row2">
+        <label class="f">Sala
+          <select id="fRoom" required></select>
+        </label>
+        <label class="f">Nauczyciel
+          <input id="fTeacher" list="teacherList" autocomplete="off" placeholder="Wybierz lub wpisz (opcjonalnie)">
+        </label>
+        <datalist id="teacherList"></datalist>
+      </div>
+      <label class="f">Zastępstwo (kto poprowadzi zamiast nauczyciela)
+        <select id="fSub"></select>
+      </label>
+      <div class="row3">
+        <label class="f">Data <input type="date" id="fDate" required></label>
+        <label class="f">Od <input type="time" id="fStart" step="300" required></label>
+        <label class="f">Do <input type="time" id="fEnd" step="300" required></label>
+      </div>
+      <div id="repeatWrap">
+        <label class="f">Powtarzanie
+          <select id="fRepeat">
+            <option value="0">Nie powtarzaj</option>
+            <option value="7">Co tydzień</option>
+            <option value="14">Co 2 tygodnie</option>
+          </select>
+        </label>
+        <label class="f" id="untilWrap" hidden style="margin-top:8px">Do dnia (włącznie)
+          <input type="date" id="fUntil"></label>
+      </div>
+      <fieldset class="scope" id="scopeWrap" hidden>
+        <legend>To zajęcia cykliczne. Zastosuj (zapis, odwołanie, usunięcie) do:</legend>
+        <label class="check"><input type="radio" name="scope" value="one" checked> Tylko ten termin</label>
+        <label class="check"><input type="radio" name="scope" value="following"> Ten i kolejne <span class="muted" id="scFollow"></span></label>
+        <label class="check"><input type="radio" name="scope" value="all"> Cała seria <span class="muted" id="scAll"></span></label>
+      </fieldset>
+      <label class="f">Notatka <textarea id="fNotes" placeholder="Temat lekcji, uwagi…"></textarea></label>
+      <div class="warn" id="warn" role="status" hidden></div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+    <div class="dlg-f">
+      <div class="spacer" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn danger" id="btnDelete" hidden>Usuń</button>
+        <button type="button" class="btn" id="btnCancel" hidden>Odwołaj</button>
+        <button type="button" class="btn" id="btnRestore" hidden>Przywróć</button>
+      </div>
+      <button type="button" class="btn" data-close>Zamknij</button>
+      <button type="submit" class="btn primary" id="btnSave">Zapisz</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Cancel dialog -->
+<dialog id="dCancel" aria-labelledby="dCancelTitle">
+  <form id="fCancel" novalidate>
+    <div class="dlg-h"><h2 id="dCancelTitle">Odwołaj zajęcia</h2></div>
+    <div class="dlg-b">
+      <p id="cancelInfo" style="margin:0;font-weight:600"></p>
+      <label class="f">Kto odwołał
+        <select id="cWho">
+          <option value="student">Uczeń</option>
+          <option value="teacher">Nauczyciel</option>
+          <option value="me">Ja</option>
+          <option value="other">Inny powód</option>
+        </select>
+      </label>
+      <label class="f">Notatka (opcjonalnie)
+        <input id="cNote" maxlength="120" autocomplete="off" placeholder="np. choroba">
+      </label>
+      <p class="muted" style="margin:0">Odwołane zajęcia zostają w kalendarzu (wyszarzone) i w podsumowaniu. Możesz je później przywrócić.</p>
+    </div>
+    <div class="dlg-f">
+      <button type="button" class="btn" data-close>Wróć</button>
+      <button type="submit" class="btn danger">Odwołaj zajęcia</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Summary dialog -->
+<dialog id="dSummary" aria-labelledby="dSummaryTitle">
+  <div class="dlg-h"><h2 id="dSummaryTitle">Podsumowanie</h2>
+    <button type="button" class="btn icon" data-close aria-label="Zamknij">✕</button></div>
+  <div class="dlg-b">
+    <div class="sumbar">
+      <div class="seg" role="group" aria-label="Sekcja podsumowania">
+        <button type="button" id="tabStats" aria-pressed="true">Statystyki</button>
+        <button type="button" id="tabLog" aria-pressed="false">Historia zmian</button>
+      </div>
+      <div class="monthf" id="monthWrap" role="group" aria-label="Miesiąc">
+        <button type="button" class="btn icon" id="mPrev" aria-label="Poprzedni miesiąc">‹</button>
+        <select id="sumMonth" class="btn" aria-label="Wybierz miesiąc"></select>
+        <button type="button" class="btn icon" id="mNext" aria-label="Następny miesiąc">›</button>
+      </div>
+    </div>
+    <div id="sumStats"></div>
+    <div id="sumLog" hidden></div>
+  </div>
+  <div class="dlg-f">
+    <button type="button" class="btn danger spacer" id="btnClearLog" hidden>Wyczyść historię</button>
+    <button type="button" class="btn" data-close>Zamknij</button>
+  </div>
+</dialog>
+
+<!-- Manage dialog -->
+<dialog id="dManage" aria-labelledby="dManageTitle">
+  <div class="dlg-h"><h2 id="dManageTitle">Sale i uczniowie</h2>
+    <button type="button" class="btn icon" data-close aria-label="Zamknij">✕</button></div>
+  <div class="dlg-b">
+    <div class="lists">
+      <section aria-labelledby="hRooms">
+        <h3 id="hRooms">Sale</h3>
+        <ul id="roomList"></ul>
+        <form class="addrow" id="fAddRoom"><input type="text" id="newRoom" placeholder="Nowa sala" aria-label="Nazwa nowej sali" maxlength="40"><button class="btn" type="submit">Dodaj</button></form>
+      </section>
+      <section aria-labelledby="hStud">
+        <h3 id="hStud">Uczniowie</h3>
+        <ul id="studList"></ul>
+        <form class="addrow" id="fAddStud"><input type="text" id="newStud" placeholder="Nowy uczeń" aria-label="Imię nowego ucznia" maxlength="60"><button class="btn" type="submit">Dodaj</button></form>
+      </section>
+      <section aria-labelledby="hTeach">
+        <h3 id="hTeach">Nauczyciele</h3>
+        <ul id="teachList"></ul>
+        <form class="addrow" id="fAddTeach"><input type="text" id="newTeach" placeholder="Nowy nauczyciel" aria-label="Imię nowego nauczyciela" maxlength="60"><button class="btn" type="submit">Dodaj</button></form>
+      </section>
+    </div>
+    <div class="err" id="manageErr" role="alert"></div>
+    <p class="muted" id="manageNote"></p>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn primary" data-close>Gotowe</button></div>
+</dialog>
+
+<!-- Users dialog (admin) -->
+<dialog id="dUsers" aria-labelledby="dUsersTitle">
+  <div class="dlg-h"><h2 id="dUsersTitle">Użytkownicy</h2>
+    <button type="button" class="btn icon" data-close aria-label="Zamknij">✕</button></div>
+  <div class="dlg-b">
+    <p class="muted" style="margin:0">Admin może zmieniać wszystko. Korepetytor dodaje i zmienia tylko zajęcia swojego nauczyciela. Nowe konta (dodane w Supabase) pojawiają się tu automatycznie jako korepetytorzy bez nauczyciela: wybierz im nauczyciela.</p>
+    <div id="usersBox"></div>
+    <div class="err" id="usersErr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn primary" data-close>Gotowe</button></div>
+</dialog>
+
+<!-- Backup dialog -->
+<dialog id="dBackup" aria-labelledby="dBackupTitle">
+  <div class="dlg-h"><h2 id="dBackupTitle">Kopia danych</h2>
+    <button type="button" class="btn icon" data-close aria-label="Zamknij">✕</button></div>
+  <div class="dlg-b">
+    <p class="muted" style="margin:0" id="backupNote">Dane są zapisane w tej przeglądarce na tym urządzeniu. Wyczyszczenie danych przeglądarki je usunie, więc od czasu do czasu pobierz kopię.</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button type="button" class="btn primary" id="btnExport">Pobierz kopię (.json)</button>
+      <label class="btn" id="importLabel" style="display:inline-flex;align-items:center;cursor:pointer">Wczytaj kopię…
+        <input type="file" id="fImport" accept="application/json,.json" class="sr"></label>
+    </div>
+    <div class="err" id="backupErr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Zamknij</button></div>
+</dialog>
+
+<!-- Choice dialog (delete series etc.) -->
+<dialog id="dChoice" aria-labelledby="dChoiceTitle">
+  <div class="dlg-h"><h2 id="dChoiceTitle"></h2></div>
+  <div class="dlg-b"><p id="dChoiceText" style="margin:0"></p></div>
+  <div class="dlg-f" id="dChoiceBtns"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const KEY = 'plan-zajec-v1';
+const PALETTE = ['#2f7fd1','#d9822b','#2e9e6b','#b04ccf','#d1486b','#0f9fa8','#8a7a1f','#6b5bd6'];
+const DOW = ['Pon','Wt','Śr','Czw','Pt','Sob','Ndz'];
+const MONTHS = ['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
+const HOUR_PX = 56;
+const MAX_SERIES = 80;
+const LOG_MAX = 500;
+
+/* ---------- state & storage ---------- */
+const uid = () => {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
+const CFG = window.APP_CONFIG || {};
+const CLOUD = !!(CFG.supabaseUrl && CFG.supabaseKey);
+let sb = null, session = null;
+let me = { role: 'admin', teacherId: '', userId: null, email: '', known: true };
+const isAdmin = () => me.role === 'admin';
+const emptyState = () => ({ rooms: [], students: [], teachers: [], lessons: [], log: [] });
+let state = CLOUD ? emptyState() : load();
+let view = window.matchMedia('(max-width: 720px)').matches ? 'day' : 'week';
+let cursor = new Date(); cursor.setHours(0,0,0,0);
+let roomFilter = '';
+let teacherFilter = '';
+let showCancelled = true;
+let editingId = null;
+
+function defaults() {
+  return { rooms: [
+    { id: uid(), name: 'Sala 1', color: PALETTE[0] },
+    { id: uid(), name: 'Sala 2', color: PALETTE[1] } ],
+    students: [], teachers: [], lessons: [], log: [] };
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { const s = JSON.parse(raw); if (valid(s)) return norm(s); }
+  } catch (e) {}
+  return defaults();
+}
+function valid(s) {
+  return s && Array.isArray(s.rooms) && Array.isArray(s.students) && Array.isArray(s.lessons)
+    && (s.teachers === undefined || (Array.isArray(s.teachers) && s.teachers.every(x => x && typeof x.id === 'string' && typeof x.name === 'string')))
+    && (s.log === undefined || (Array.isArray(s.log) && s.log.every(e => e && typeof e.id === 'string' && typeof e.text === 'string' && typeof e.ts === 'string')))
+    && s.rooms.every(r => r && typeof r.id === 'string' && typeof r.name === 'string' && /^#[0-9a-f]{6}$/i.test(r.color))
+    && s.students.every(x => x && typeof x.id === 'string' && typeof x.name === 'string')
+    && s.lessons.every(l => l && typeof l.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.date) && /^\d{2}:\d{2}$/.test(l.start) && /^\d{2}:\d{2}$/.test(l.end));
+}
+// Najmniej używany kolor z palety, żeby kolejni nauczyciele dostawali różne kolory.
+function nextTeacherColor(teachers) {
+  const use = new Map(PALETTE.map(c => [c, 0]));
+  teachers.forEach(t => { if (use.has(t.color)) use.set(t.color, use.get(t.color) + 1); });
+  return PALETTE.reduce((best, c) => (use.get(c) < use.get(best) ? c : best), PALETTE[0]);
+}
+function ensureTeacherColors(s) {
+  let changed = false;
+  s.teachers.forEach(t => { if (!/^#[0-9a-f]{6}$/i.test(t.color || '')) { t.color = nextTeacherColor(s.teachers); changed = true; } });
+  return changed;
+}
+function norm(s) { s.teachers = s.teachers || []; s.log = s.log || []; ensureTeacherColors(s); return s; }
+let storageWarned = false;
+function save() {
+  if (CLOUD) return scheduleSync();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { if (!storageWarned) { storageWarned = true; toast('Nie można zapisać w przeglądarce — pobierz kopię danych.'); } }
+}
+
+/* ---------- date helpers ---------- */
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const mondayOf = d => { const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x; };
+const mins = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const fmtT = m => `${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const dayLabel = d => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+
+/* ---------- lookups ---------- */
+const room = id => state.rooms.find(r => r.id === id);
+const student = id => state.students.find(s => s.id === id);
+const teacher = id => id ? state.teachers.find(t => t.id === id) : undefined;
+const $ = id => document.getElementById(id);
+
+const effT = l => l.subId || l.teacherId;
+const canEdit = l => isAdmin() || (!!me.teacherId && l.teacherId === me.teacherId);
+const teacherColor = t => {
+  if (/^#[0-9a-f]{6}$/i.test(t.color || '')) return t.color;
+  const sorted = [...state.teachers].sort((a, b) => (a.id < b.id ? -1 : 1));
+  return PALETTE[Math.max(0, sorted.findIndex(x => x.id === t.id)) % PALETTE.length];
+};
+
+// Kolejność pasów sal w kalendarzu: mała → średnia → duża → wielka, pozostałe wg nazwy.
+const SIZE_WORDS = [['mał', 'mal'], ['średn', 'sredn'], ['duż', 'duz'], ['wielk']];
+const sizeRank = name => {
+  const i = SIZE_WORDS.findIndex(ws => new RegExp('(^|\\s)(' + ws.join('|') + ')', 'i').test(name));
+  return i < 0 ? 99 : i;
+};
+const sortRooms = rooms => [...rooms].sort((a, b) => sizeRank(a.name) - sizeRank(b.name) || a.name.localeCompare(b.name, 'pl', { numeric: true }));
+
+function visibleLessons() {
+  return state.lessons.filter(l => (!roomFilter || l.roomId === roomFilter) && (!teacherFilter || l.teacherId === teacherFilter || l.subId === teacherFilter) && (showCancelled || l.status !== 'cancelled'));
+}
+function overlapping(a, b) {
+  return a.date === b.date && mins(a.start) < mins(b.end) && mins(b.start) < mins(a.end);
+}
+function findConflicts(c, ignoreId) {
+  const out = [];
+  for (const l of state.lessons) {
+    if (l.id === ignoreId || l.status === 'cancelled' || !overlapping(c, l)) continue;
+    if (l.roomId === c.roomId) out.push({ type: 'room', l });
+    if (l.studentId === c.studentId) out.push({ type: 'student', l });
+    if (c.teacherId && effT(l) === c.teacherId) out.push({ type: 'teacher', l });
+  }
+  return out;
+}
+const conflictIds = new Set();
+function computeConflicts() {
+  conflictIds.clear();
+  const ls = state.lessons.filter(l => l.status !== 'cancelled');
+  for (let i = 0; i < ls.length; i++) for (let j = i+1; j < ls.length; j++) {
+    if (overlapping(ls[i], ls[j]) && (ls[i].roomId === ls[j].roomId || ls[i].studentId === ls[j].studentId || (effT(ls[i]) && effT(ls[i]) === effT(ls[j])))) {
+      conflictIds.add(ls[i].id); conflictIds.add(ls[j].id);
+    }
+  }
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  computeConflicts();
+  renderToolbar();
+  renderGrid();
+  renderLegend();
+  $('hint').hidden = state.lessons.length > 0;
+}
+
+function renderToolbar() {
+  $('vWeek').setAttribute('aria-pressed', view === 'week');
+  $('vDay').setAttribute('aria-pressed', view === 'day');
+  $('btnUsers').hidden = !(CLOUD && isAdmin());
+  const canCreate = isAdmin() || !!me.teacherId;
+  $('btnAdd').disabled = !canCreate;
+  $('btnAdd').title = canCreate ? '' : 'Konto nie jest jeszcze połączone z nauczycielem. Poproś administratora.';
+  $('importLabel').hidden = CLOUD && !isAdmin();
+  const sel = $('roomFilter');
+  sel.replaceChildren(new Option('Wszystkie sale', ''));
+  state.rooms.forEach(r => sel.add(new Option(r.name, r.id)));
+  if (roomFilter && !room(roomFilter)) roomFilter = '';
+  sel.value = roomFilter;
+  const ts = $('teacherFilter');
+  ts.replaceChildren(new Option('Wszyscy nauczyciele', ''));
+  state.teachers.forEach(t => ts.add(new Option(t.name, t.id)));
+  if (teacherFilter && !teacher(teacherFilter)) teacherFilter = '';
+  ts.value = teacherFilter; ts.hidden = !state.teachers.length;
+  if (view === 'week') {
+    const a = mondayOf(cursor), b = addDays(a, 6);
+    $('range').textContent = a.getMonth() === b.getMonth()
+      ? `${a.getDate()}–${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`
+      : `${dayLabel(a)} – ${dayLabel(b)} ${b.getFullYear()}`;
+  } else {
+    $('range').textContent = `${DOW[(cursor.getDay()+6)%7]}, ${dayLabel(cursor)} ${cursor.getFullYear()}`;
+  }
+}
+
+function renderGrid() {
+  const days = view === 'week' ? Array.from({length:7}, (_, i) => addDays(mondayOf(cursor), i)) : [new Date(cursor)];
+  const keys = new Set(days.map(iso));
+  const lanes = roomFilter ? state.rooms.filter(r => r.id === roomFilter) : sortRooms(state.rooms);
+  const N = Math.max(1, lanes.length);
+  const laneOf = new Map(lanes.map((r, i) => [r.id, i]));
+  const laneHeads = () => {
+    const w = el('div', 'lane-heads');
+    lanes.forEach(r => { const s = el('span', 'lane-h', r.name); s.style.setProperty('--c', r.color); s.title = r.name; w.append(s); });
+    return w;
+  };
+  const lessons = visibleLessons().filter(l => keys.has(l.date));
+  let startH = 7, endH = 22;
+  lessons.forEach(l => { startH = Math.min(startH, Math.floor(mins(l.start)/60)); endH = Math.max(endH, Math.ceil(mins(l.end)/60)); });
+  const hours = endH - startH;
+  const grid = $('grid');
+  grid.style.gridTemplateColumns = `52px repeat(${days.length}, minmax(${view === 'week' ? 150 : 220}px, 1fr))`;
+  grid.style.minWidth = view === 'week' ? `${52 + 150 * 7}px` : '0';
+  grid.replaceChildren();
+
+  // header row
+  const head = el('div', 'head'); head.style.gridColumn = '1 / -1';
+  head.style.display = 'grid'; head.style.gridTemplateColumns = grid.style.gridTemplateColumns;
+  head.append(el('div'));
+  const todayKey = iso(new Date());
+  days.forEach(d => {
+    const c = el('div', 'head-cell' + (iso(d) === todayKey ? ' today' : ''));
+    const b = el('button'); b.type = 'button';
+    b.setAttribute('aria-label', `Pokaż dzień ${DOW[(d.getDay()+6)%7]} ${dayLabel(d)}`);
+    b.append(el('div', 'dow', DOW[(d.getDay()+6)%7]), el('div', 'dom', String(d.getDate())));
+    if (iso(d) === todayKey) b.setAttribute('aria-current', 'date');
+    b.onclick = () => { cursor = new Date(d); view = 'day'; render(); };
+    c.append(b); if (N > 1) c.append(laneHeads()); head.append(c);
+  });
+  grid.append(head);
+
+  // gutter
+  const gut = el('div', 'gutter'); gut.setAttribute('aria-hidden', 'true'); gut.style.height = `${hours*HOUR_PX}px`;
+  for (let h = startH; h <= endH; h++) {
+    const l = el('div', 'hlabel', `${pad(h)}:00`); l.style.top = `${(h-startH)*HOUR_PX}px`;
+    if (h === startH) l.style.transform = 'translateY(2px)';
+    gut.append(l);
+  }
+  grid.append(gut);
+
+  days.forEach(d => {
+    const key = iso(d);
+    const col = el('div', 'daycol' + (key === todayKey ? ' today' : ''));
+    col.style.height = `${hours*HOUR_PX}px`;
+    for (let k = 1; k < N; k++) { const ln = el('div', 'laneline'); ln.style.left = `${k / N * 100}%`; col.append(ln); }
+    col.onclick = ev => {
+      if (ev.target !== col) return;
+      const rect = col.getBoundingClientRect();
+      const y = ev.clientY - rect.top;
+      const m = Math.floor((y / HOUR_PX * 60) / 30) * 30 + startH*60;
+      const lane = lanes[Math.min(N - 1, Math.max(0, Math.floor((ev.clientX - rect.left) / rect.width * N)))];
+      openLesson(null, Object.assign({ date: key, start: fmtT(m), end: fmtT(Math.min(m+60, 23*60+55)) }, lane ? { roomId: lane.id } : {}));
+    };
+    const dayLessons = lessons.filter(l => l.date === key);
+    const placed = [];
+    lanes.forEach((rm, li) => layout(dayLessons.filter(l => l.roomId === rm.id)).forEach(p => placed.push(Object.assign({ li }, p))));
+    dayLessons.filter(l => !laneOf.has(l.roomId)).forEach(l => placed.push({ l, col: 0, cols: 1, li: 0 }));
+    placed.forEach(({ l, col: ci, cols, li }) => {
+      const r = room(l.roomId), s = student(l.studentId), base = teacher(l.teacherId), tc = teacher(effT(l));
+      const canc = l.status === 'cancelled';
+      const b = el('button', 'lesson' + (canc ? ' cancelled' : '') + (conflictIds.has(l.id) ? ' conflict' : ''));
+      b.type = 'button';
+      b.style.setProperty('--c', tc ? teacherColor(tc) : '#8a8f8c');
+      b.style.top = `${(mins(l.start) - startH*60) * HOUR_PX/60}px`;
+      b.style.height = `${Math.max(22, (mins(l.end)-mins(l.start)) * HOUR_PX/60 - 2)}px`;
+      b.style.left = `calc(${(li + ci / cols) / N * 100}% + 2px)`;
+      b.style.width = `calc(${100 / (cols * N)}% - 4px)`;
+      const t = `${l.start}–${l.end}`;
+      b.dataset.id = l.id;
+      const mainTxt = tc ? tc.name : (s ? s.name : '—');
+      const subTxt = [tc && s ? s.name : '', l.subId && base ? 'zast. za ' + base.name : ''].filter(Boolean).join(' · ');
+      b.append(el('span', 'l-name', (conflictIds.has(l.id) ? '⚠ ' : '') + mainTxt), el('span', 'l-time', canc ? t + ' · odwołane' : t), el('span', 'l-room', subTxt));
+      b.setAttribute('aria-label', `${dayLabel(d)}, ${t}, ${s ? s.name : 'brak ucznia'}, ${r ? r.name : 'brak sali'}${tc ? ', nauczyciel ' + tc.name : ''}${l.subId && base ? ', zastępstwo za ' + base.name : ''}${canc ? ', odwołane' : ''}${conflictIds.has(l.id) ? ', kolizja' : ''}`);
+      b.onclick = ev => { ev.stopPropagation(); openLesson(l.id); };
+      col.append(b);
+    });
+    if (key === todayKey) {
+      const n = new Date(), nm = n.getHours()*60 + n.getMinutes();
+      if (nm >= startH*60 && nm <= endH*60) {
+        const line = el('div', 'nowline'); line.style.top = `${(nm - startH*60)*HOUR_PX/60}px`; col.append(line);
+      }
+    }
+    grid.append(col);
+  });
+}
+
+// side-by-side layout for overlapping lessons
+function layout(list) {
+  const sorted = [...list].sort((a, b) => mins(a.start) - mins(b.start) || mins(b.end) - mins(a.end));
+  const out = []; let cluster = [], clusterEnd = -1;
+  const flush = () => {
+    const colEnds = []; const idx = new Map();
+    cluster.forEach(l => {
+      let i = colEnds.findIndex(e => e <= mins(l.start));
+      if (i < 0) { i = colEnds.length; colEnds.push(0); }
+      colEnds[i] = mins(l.end); idx.set(l, i);
+    });
+    cluster.forEach(l => out.push({ l, col: idx.get(l), cols: colEnds.length }));
+    cluster = []; clusterEnd = -1;
+  };
+  sorted.forEach(l => {
+    if (cluster.length && mins(l.start) >= clusterEnd) flush();
+    cluster.push(l); clusterEnd = Math.max(clusterEnd, mins(l.end));
+  });
+  if (cluster.length) flush();
+  return out;
+}
+
+function renderLegend() {
+  const lg = $('legend'); lg.replaceChildren();
+  const item = (name, color) => { const s = el('span'); const d = el('i', 'dot'); d.style.setProperty('--c', color); s.append(d, document.createTextNode(name)); lg.append(s); };
+  [...state.teachers].sort((a, b) => a.name.localeCompare(b.name, 'pl')).forEach(t => item(t.name, teacherColor(t)));
+  if (state.lessons.some(l => !effT(l))) item('Bez nauczyciela', '#8a8f8c');
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+/* ---------- lesson dialog ---------- */
+function fillRoomSelect(selected) {
+  const s = $('fRoom'); s.replaceChildren();
+  state.rooms.forEach(r => s.add(new Option(r.name, r.id)));
+  if (selected) s.value = selected;
+}
+function openLesson(id, preset) {
+  const l = id ? state.lessons.find(x => x.id === id) : null;
+  if (!l && !isAdmin() && !me.teacherId) { toast('Twoje konto nie jest jeszcze połączone z nauczycielem. Poproś administratora.'); return; }
+  editingId = id;
+  const ro = !!l && !canEdit(l);
+  const base = l || Object.assign({ date: iso(cursor), start: '16:00', end: '17:00', roomId: roomFilter || (state.rooms[0] && state.rooms[0].id) }, preset || {});
+  $('dLessonTitle').textContent = ro ? 'Zajęcia (tylko podgląd)' : l ? 'Edytuj zajęcia' : 'Nowe zajęcia';
+  $('studentList').replaceChildren(...state.students.map(s => { const o = document.createElement('option'); o.value = s.name; return o; }));
+  fillRoomSelect(base.roomId);
+  const st = l ? student(l.studentId) : null;
+  $('fStudent').value = st ? st.name : '';
+  const tc = l ? teacher(l.teacherId) : (isAdmin() ? teacher(teacherFilter) : teacher(me.teacherId));
+  $('fTeacher').value = tc ? tc.name : '';
+  $('teacherList').replaceChildren(...state.teachers.map(t => { const o = document.createElement('option'); o.value = t.name; return o; }));
+  $('fDate').value = base.date; $('fStart').value = base.start; $('fEnd').value = base.end;
+  $('fNotes').value = base.notes || '';
+  const subSel = $('fSub'); subSel.replaceChildren(new Option('— brak —', ''));
+  state.teachers.forEach(t => subSel.add(new Option(t.name, t.id)));
+  subSel.value = l ? (l.subId || '') : '';
+  $('fRepeat').value = '0'; $('untilWrap').hidden = true; $('fUntil').value = '';
+  $('repeatWrap').hidden = !!l;
+  const cancelled = !!(l && l.status === 'cancelled');
+  $('btnDelete').hidden = !l || ro;
+  $('btnCancel').hidden = !l || cancelled || ro; $('btnRestore').hidden = !cancelled || ro;
+  $('cancelBanner').hidden = !cancelled;
+  if (cancelled) $('cancelBanner').textContent = `Zajęcia odwołane (odwołał: ${WHO[l.cancelBy] || '—'}${l.cancelNote ? ', ' + l.cancelNote : ''}).`;
+  const sibs = l && l.seriesId ? state.lessons.filter(x => x.seriesId === l.seriesId && canEdit(x)) : [];
+  $('scopeWrap').hidden = sibs.length < 2;
+  document.querySelector('input[name=scope][value=one]').checked = true;
+  if (sibs.length > 1) {
+    $('scFollow').textContent = `(${sibs.filter(x => x.date >= l.date).length})`;
+    $('scAll').textContent = `(${sibs.length})`;
+  }
+  prevStart = base.start;
+  $('err').textContent = '';
+  updateWarn();
+  $('fLesson').querySelectorAll('input, select, textarea').forEach(c => { c.disabled = ro; });
+  $('fTeacher').disabled = ro || !isAdmin();
+  $('btnSave').hidden = ro;
+  $('roBanner').hidden = !ro;
+  if (ro) { const who = teacher(effT(l)); $('roBanner').textContent = `Te zajęcia prowadzi ${who ? who.name : 'inna osoba'}. Możesz je tylko obejrzeć.`; }
+  $('dLesson').showModal();
+  (ro ? $('dLesson').querySelector('[data-close]') : $('fStudent')).focus();
+}
+function readForm() {
+  return { studentName: $('fStudent').value.trim(), roomId: $('fRoom').value, teacherName: $('fTeacher').value.trim(),
+    date: $('fDate').value, start: $('fStart').value, end: $('fEnd').value, notes: $('fNotes').value.trim(), subId: $('fSub').value };
+}
+function updateWarn() {
+  const f = readForm(); const w = $('warn');
+  if (!f.date || !f.start || !f.end || mins(f.end) <= mins(f.start) || !f.roomId) { w.hidden = true; return; }
+  const st = state.students.find(s => s.name.toLowerCase() === f.studentName.toLowerCase());
+  const tch = state.teachers.find(t => t.name.toLowerCase() === f.teacherName.toLowerCase());
+  const conf = findConflicts({ date: f.date, start: f.start, end: f.end, roomId: f.roomId, studentId: st ? st.id : '__none__', teacherId: f.subId || (tch ? tch.id : '') }, editingId);
+  if (!conf.length) { w.hidden = true; return; }
+  w.hidden = false;
+  w.textContent = conf.map(c => {
+    const s = student(c.l.studentId);
+    return c.type === 'room'
+      ? `Sala „${(room(c.l.roomId) || { name: '?' }).name}” jest zajęta ${c.l.start}–${c.l.end} (${s ? s.name : '—'}).`
+      : c.type === 'teacher'
+      ? `Nauczyciel ${(teacher(effT(c.l)) || { name: '' }).name} ma już zajęcia ${c.l.start}–${c.l.end}.`
+      : `${s ? s.name : 'Uczeń'} ma już zajęcia ${c.l.start}–${c.l.end}.`;
+  }).join(' ') + ' Możesz mimo to zapisać.';
+}
+['fStudent','fRoom','fDate','fStart','fEnd','fSub'].forEach(id => { $(id).addEventListener('input', updateWarn); $(id).addEventListener('change', updateWarn); });
+let prevStart = '';
+$('fStart').addEventListener('change', () => {
+  // keep duration when start moves
+  const s = $('fStart').value, e = $('fEnd').value; if (!s) return;
+  if (prevStart && e && mins(e) > mins(prevStart)) $('fEnd').value = fmtT(Math.min(mins(e) - mins(prevStart) + mins(s), 23*60+55));
+  else if (!e || mins(e) <= mins(s)) $('fEnd').value = fmtT(Math.min(mins(s)+60, 23*60+55));
+  prevStart = s; updateWarn();
+});
+$('fRepeat').addEventListener('change', () => {
+  const step = +$('fRepeat').value;
+  $('untilWrap').hidden = !step;
+  if (step && !$('fUntil').value && $('fDate').value) $('fUntil').value = iso(addDays(parse($('fDate').value), step * 11));
+});
+
+$('fLesson').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const f = readForm(); const err = $('err');
+  if (!f.studentName) return fail('Wpisz ucznia.', 'fStudent');
+  if (!f.roomId) return fail('Dodaj najpierw salę (Sale i uczniowie).', 'fRoom');
+  if (!f.date) return fail('Wybierz datę.', 'fDate');
+  if (!f.start || !f.end) return fail('Podaj godzinę rozpoczęcia i zakończenia.', f.start ? 'fEnd' : 'fStart');
+  if (mins(f.end) <= mins(f.start)) return fail('Koniec musi być po początku.', 'fEnd');
+  function fail(m, id) { err.textContent = m; $(id).focus(); }
+  if (!isAdmin()) f.teacherName = (teacher(me.teacherId) || { name: '' }).name;
+  if (editingId && !canEdit(lessonEditing())) return fail('Nie masz uprawnień do edycji tych zajęć.', 'fStudent');
+  if (f.subId) {
+    const mainT = state.teachers.find(t => t.name.toLowerCase() === f.teacherName.toLowerCase());
+    if (mainT && mainT.id === f.subId) return fail('Zastępca musi być innym nauczycielem niż prowadzący.', 'fSub');
+  }
+
+  let st = state.students.find(s => s.name.toLowerCase() === f.studentName.toLowerCase());
+  if (!st) { st = { id: uid(), name: f.studentName, createdBy: session ? session.user.id : '' }; state.students.push(st); }
+  let tc = null;
+  if (f.teacherName) {
+    tc = state.teachers.find(t => t.name.toLowerCase() === f.teacherName.toLowerCase());
+    if (!tc) { tc = { id: uid(), name: f.teacherName, color: nextTeacherColor(state.teachers) }; state.teachers.push(tc); }
+  }
+  const data = { studentId: st.id, teacherId: tc ? tc.id : '', subId: f.subId || '', roomId: f.roomId, start: f.start, end: f.end, notes: f.notes };
+
+  if (editingId) {
+    const real = lessonEditing();
+    const o = Object.assign({}, real);
+    const scope = currentScope();
+    const targets = affected(real, scope);
+    const delta = Math.round((parse(f.date) - parse(o.date)) / 864e5);
+    const changed = [];
+    if (data.studentId !== o.studentId) changed.push('uczeń');
+    if (data.teacherId !== (o.teacherId || '')) changed.push('nauczyciel');
+    if (data.roomId !== o.roomId) changed.push('sala');
+    if (data.start !== o.start || data.end !== o.end) changed.push('godziny');
+    if (delta) changed.push('data');
+    if (data.notes !== (o.notes || '')) changed.push('notatka');
+    if (data.subId !== (o.subId || '')) changed.push('zastępstwo');
+    if (!changed.length) { $('dLesson').close(); toast('Brak zmian'); return; }
+    targets.forEach(t => {
+      if (changed.includes('uczeń')) t.studentId = data.studentId;
+      if (changed.includes('nauczyciel')) t.teacherId = data.teacherId;
+      if (changed.includes('sala')) t.roomId = data.roomId;
+      if (changed.includes('godziny')) { t.start = data.start; t.end = data.end; }
+      if (changed.includes('notatka')) t.notes = data.notes;
+      if (changed.includes('zastępstwo')) t.subId = data.subId;
+      if (delta) t.date = iso(addDays(parse(t.date), delta));
+    });
+    logEv('edit', `Zmieniono (${changed.join(', ')}): ${dstr(o)}${scopeText(scope, targets.length)}`);
+    toast(targets.length > 1 ? `Zapisano zmiany w ${targets.length} zajęciach` : 'Zapisano zmiany');
+  } else {
+    const dates = [f.date];
+    const step = +$('fRepeat').value;
+    if (step) {
+      const until = $('fUntil').value;
+      if (!until || until < f.date) return fail('Wybierz datę końca powtarzania (nie wcześniejszą niż pierwsze zajęcia).', 'fUntil');
+      for (let d = addDays(parse(f.date), step); iso(d) <= until && dates.length < MAX_SERIES; d = addDays(d, step)) dates.push(iso(d));
+    }
+    const series = dates.length > 1 ? uid() : null;
+    dates.forEach(date => state.lessons.push(Object.assign({ id: uid(), date, seriesId: series }, data)));
+    logEv('add', dates.length > 1
+      ? `Dodano serię ${dates.length} zajęć (${step === 14 ? 'co 2 tygodnie' : 'co tydzień'}): ${st.name}, od ${dayLabel(parse(f.date))} ${f.start}–${f.end}`
+      : `Dodano: ${st.name}, ${dayLabel(parse(f.date))} ${f.start}–${f.end}`);
+    toast(dates.length > 1 ? `Dodano ${dates.length} zajęć` : 'Dodano zajęcia');
+  }
+  save(); cursor = parse(f.date); $('dLesson').close(); render();
+  const again = editingId && document.querySelector(`.lesson[data-id="${editingId}"]`);
+  (again || $('btnAdd')).focus();
+});
+
+$('btnDelete').addEventListener('click', async () => {
+  const l = lessonEditing(); if (!l) return;
+  const scope = currentScope(); const gone = affected(l, scope);
+  const ok = await choose('Usunąć zajęcia?', `${dstr(l)}${scopeText(scope, gone.length)}. Znikną z kalendarza i podsumowania statystyk (zaraz po usunięciu możesz to cofnąć). Jeśli zajęcia się nie odbyły, lepiej je odwołać.`,
+    [['Wróć', 'cancel'], ['Usuń', 'ok', 'danger']]);
+  if (ok !== 'ok') return;
+  state.lessons = state.lessons.filter(x => !gone.includes(x));
+  const entry = logEv('delete', `Usunięto: ${dstr(l)}${scopeText(scope, gone.length)}`);
+  save(); $('dLesson').close(); render(); $('btnAdd').focus();
+  toast(gone.length > 1 ? `Usunięto ${gone.length} zajęć` : 'Usunięto zajęcia', { label: 'Cofnij', fn: () => { state.lessons.push(...gone); dropLog(entry); save(); render(); } });
+});
+
+/* ---------- history, scope, cancel ---------- */
+const WHO = { student: 'uczeń', teacher: 'nauczyciel', me: 'ja', other: 'inny powód' };
+const LOGTYPE = { add: 'Dodano', edit: 'Zmiana', cancel: 'Odwołano', restore: 'Przywrócono', delete: 'Usunięto' };
+const lessonEditing = () => state.lessons.find(x => x.id === editingId);
+const dstr = l => `${(student(l.studentId) || { name: '—' }).name}, ${dayLabel(parse(l.date))} ${l.start}–${l.end}`;
+function logEv(type, text) {
+  const e = { id: uid(), ts: new Date().toISOString(), type, text, author: session ? session.user.email : null };
+  state.log.unshift(e); if (isAdmin() && state.log.length > LOG_MAX) state.log.length = LOG_MAX;
+  return e;
+}
+const dropLog = e => { if (isAdmin()) state.log = state.log.filter(x => x.id !== e.id); else logEv('restore', 'Cofnięto: ' + e.text); };
+function affected(l, scope) {
+  if (!l.seriesId || scope === 'one') return [l];
+  const sib = state.lessons.filter(x => x.seriesId === l.seriesId);
+  return (scope === 'all' ? sib : sib.filter(x => x.date >= l.date)).filter(canEdit);
+}
+const scopeText = (scope, n) => n < 2 ? '' : scope === 'all' ? ` (cała seria, ${n} zajęć)` : ` (ten i kolejne, ${n} zajęć)`;
+function currentScope() {
+  if ($('scopeWrap').hidden) return 'one';
+  const r = document.querySelector('input[name=scope]:checked'); return r ? r.value : 'one';
+}
+const clearCancel = x => { delete x.status; delete x.cancelBy; delete x.cancelNote; delete x.cancelledAt; };
+function refocus(id) { const b = document.querySelector(`.lesson[data-id="${id}"]`); (b || $('btnAdd')).focus(); }
+
+$('btnCancel').addEventListener('click', () => {
+  const l = lessonEditing(); if (!l) return;
+  const scope = currentScope(); const t = affected(l, scope).filter(x => x.status !== 'cancelled');
+  $('cancelInfo').textContent = `${dstr(l)}${scopeText(scope, t.length)}`;
+  $('cWho').value = 'student'; $('cNote').value = '';
+  $('dCancel').showModal(); $('cWho').focus();
+});
+$('fCancel').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const l = lessonEditing(); if (!l) return;
+  const scope = currentScope(); const t = affected(l, scope).filter(x => x.status !== 'cancelled');
+  const who = $('cWho').value, note = $('cNote').value.trim(), at = new Date().toISOString();
+  t.forEach(x => { x.status = 'cancelled'; x.cancelBy = who; x.cancelNote = note; x.cancelledAt = at; });
+  const entry = logEv('cancel', `Odwołano: ${dstr(l)}${scopeText(scope, t.length)} — odwołał: ${WHO[who]}${note ? ' (' + note + ')' : ''}`);
+  save(); $('dCancel').close(); $('dLesson').close(); render(); refocus(l.id);
+  toast(t.length > 1 ? `Odwołano ${t.length} zajęć` : 'Odwołano zajęcia', { label: 'Cofnij', fn: () => { t.forEach(clearCancel); dropLog(entry); save(); render(); } });
+});
+$('btnRestore').addEventListener('click', () => {
+  const l = lessonEditing(); if (!l) return;
+  const scope = currentScope(); const t = affected(l, scope).filter(x => x.status === 'cancelled');
+  t.forEach(clearCancel);
+  logEv('restore', `Przywrócono: ${dstr(l)}${scopeText(scope, t.length)}`);
+  save(); $('dLesson').close(); render(); refocus(l.id); toast('Przywrócono zajęcia');
+});
+
+/* ---------- summary ---------- */
+let sumTab = 'stats';
+const fmtH = h => String(Math.round(h * 100) / 100).replace('.', ',');
+const dur = l => (mins(l.end) - mins(l.start)) / 60;
+function openSummary() {
+  fillMonths($('sumMonth').value || iso(new Date()).slice(0, 7));
+  renderSummary(); $('dSummary').showModal();
+}
+const MONTHS_NOM = ['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'];
+const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+function fillMonths(selected) {
+  const cur = iso(new Date()).slice(0, 7);
+  const yms = [cur, selected, ...state.lessons.map(l => l.date.slice(0, 7))].sort();
+  let lo = yms[0] < shiftMonth(cur, -2) ? yms[0] : shiftMonth(cur, -2);
+  let hi = yms[yms.length - 1] > shiftMonth(cur, 3) ? yms[yms.length - 1] : shiftMonth(cur, 3);
+  const sel = $('sumMonth'); sel.replaceChildren();
+  for (let m = lo; m <= hi; m = shiftMonth(m, 1)) {
+    const [y, mo] = m.split('-').map(Number);
+    sel.add(new Option(`${MONTHS_NOM[mo - 1]} ${y}`, m));
+  }
+  sel.value = selected;
+}
+const moveMonth = n => { fillMonths(shiftMonth($('sumMonth').value, n)); renderSummary(); };
+$('mPrev').addEventListener('click', () => moveMonth(-1));
+$('mNext').addEventListener('click', () => moveMonth(1));
+function renderSummary() {
+  if (!isAdmin()) sumTab = 'stats';
+  $('tabLog').hidden = !isAdmin();
+  $('tabStats').setAttribute('aria-pressed', sumTab === 'stats');
+  $('tabLog').setAttribute('aria-pressed', sumTab === 'log');
+  $('sumStats').hidden = sumTab !== 'stats'; $('sumLog').hidden = sumTab !== 'log';
+  $('monthWrap').hidden = sumTab !== 'stats';
+  $('btnClearLog').hidden = sumTab !== 'log' || !state.log.length;
+  if (sumTab === 'stats') renderStats(); else renderLog();
+}
+function group(list, keyFn, nameFn) {
+  const m = new Map();
+  list.forEach(l => {
+    const k = keyFn(l) || '';
+    if (!m.has(k)) m.set(k, { name: nameFn(k), n: 0, c: 0, h: 0 });
+    const g = m.get(k);
+    if (l.status === 'cancelled') g.c++; else { g.n++; g.h += dur(l); }
+  });
+  return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'pl'));
+}
+function statTable(title, rows) {
+  const sec = el('section'); sec.append(el('h3', '', title));
+  const t = el('table', 'st'); const hr = el('tr');
+  ['Nazwa', 'Zajęcia', 'Odwołane', 'Godziny'].forEach(h => { const th = el('th', '', h); th.scope = 'col'; hr.append(th); });
+  const th0 = el('thead'); th0.append(hr); t.append(th0);
+  const tb = el('tbody');
+  rows.forEach(r => {
+    const tr = el('tr'); const first = el('th', '', r.name); first.scope = 'row'; first.style.fontWeight = '500';
+    tr.append(first, el('td', '', String(r.n)), el('td', '', String(r.c)), el('td', '', fmtH(r.h))); tb.append(tr);
+  });
+  t.append(tb); sec.append(t); return sec;
+}
+function renderStats() {
+  const box = $('sumStats'); box.replaceChildren();
+  const month = $('sumMonth').value;
+  const all = state.lessons.filter(l => month && l.date.startsWith(month));
+  if (!all.length) { box.append(el('p', 'muted', 'Brak zajęć w tym miesiącu.')); return; }
+  const now = new Date();
+  const ended = l => new Date(`${l.date}T${l.end}:00`) <= now;
+  const act = all.filter(l => l.status !== 'cancelled'), canc = all.filter(l => l.status === 'cancelled');
+  const done = act.filter(ended);
+  const cards = el('div', 'cards');
+  [['Zaplanowane', act.length], ['Odbyte', done.length], ['Odwołane', canc.length],
+   ['Godziny odbyte', fmtH(done.reduce((s, l) => s + dur(l), 0))], ['Godziny razem', fmtH(act.reduce((s, l) => s + dur(l), 0))]]
+    .forEach(([k, v]) => { const c = el('div', 'card'); c.append(el('div', 'card-v', String(v)), el('div', 'card-k', k)); cards.append(c); });
+  box.append(cards,
+    statTable('Uczniowie', group(all, l => l.studentId, id => (student(id) || { name: '—' }).name)),
+    statTable('Nauczyciele', group(all, l => effT(l), id => id ? (teacher(id) || { name: '—' }).name : 'Bez nauczyciela')),
+    statTable('Sale', group(all, l => l.roomId, id => (room(id) || { name: '—' }).name)));
+  if (canc.length) {
+    const sec = el('section'); sec.append(el('h3', '', 'Odwołane zajęcia'));
+    const ul = el('ul', 'clist');
+    [...canc].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).forEach(l => {
+      ul.append(el('li', '', `${dstr(l)} — odwołał: ${WHO[l.cancelBy] || '—'}${l.cancelNote ? ' (' + l.cancelNote + ')' : ''}`));
+    });
+    sec.append(ul); box.append(sec);
+  }
+}
+function renderLog() {
+  const box = $('sumLog'); box.replaceChildren();
+  if (!state.log.length) { box.append(el('p', 'muted', 'Historia jest pusta. Zapisują się tu dodania, zmiany, odwołania, przywrócenia i usunięcia zajęć.')); return; }
+  const ul = el('ul', 'log');
+  state.log.forEach(e => {
+    const li = el('li');
+    const tm = el('time', 'lm', new Date(e.ts).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+    tm.dateTime = e.ts;
+    const tx = el('span', '', e.text);
+    if (e.author) tx.append(el('span', 'muted', ' · ' + e.author.split('@')[0]));
+    li.append(tm, el('span', 'badge b-' + e.type, LOGTYPE[e.type] || e.type), tx); ul.append(li);
+  });
+  box.append(ul);
+}
+$('btnSummary').addEventListener('click', openSummary);
+$('tabStats').addEventListener('click', () => { sumTab = 'stats'; renderSummary(); });
+$('tabLog').addEventListener('click', () => { sumTab = 'log'; renderSummary(); });
+$('sumMonth').addEventListener('change', renderSummary);
+$('btnClearLog').addEventListener('click', async () => {
+  const ok = await choose('Wyczyścić historię?', `Zostanie usuniętych ${state.log.length} wpisów historii. Same zajęcia zostaną.`, [['Wróć', 'cancel'], ['Wyczyść', 'ok', 'danger']]);
+  if (ok !== 'ok') return; state.log = []; save(); renderSummary();
+});
+$('showCancelled').addEventListener('change', e => { showCancelled = e.target.checked; render(); });
+
+function choose(title, text, buttons) {
+  return new Promise(res => {
+    const d = $('dChoice'); $('dChoiceTitle').textContent = title; $('dChoiceText').textContent = text;
+    const box = $('dChoiceBtns'); box.replaceChildren();
+    let done = false;
+    const finish = v => { if (done) return; done = true; d.close(); res(v); };
+    buttons.forEach(([label, val, cls]) => {
+      const b = el('button', 'btn ' + (cls || '') + (val === 'cancel' ? '' : ''), label); b.type = 'button';
+      b.onclick = () => finish(val); box.append(b);
+    });
+    d.addEventListener('cancel', () => finish('cancel'), { once: true });
+    d.showModal(); box.firstChild.focus();
+  });
+}
+
+/* ---------- manage rooms & students ---------- */
+function nameInput(item, list, what) {
+  const i = el('input', 'nm-input'); i.type = 'text'; i.value = item.name; i.maxLength = 60;
+  i.setAttribute('aria-label', `Nazwa: ${item.name}`);
+  i.onchange = () => {
+    const v = i.value.trim();
+    if (!v) { i.value = item.name; return; }
+    if (list.some(x => x !== item && x.name.toLowerCase() === v.toLowerCase())) { $('manageErr').textContent = `${what} o takiej nazwie już istnieje.`; i.value = item.name; return; }
+    item.name = v; $('manageErr').textContent = ''; save(); renderManage(); render();
+  };
+  return i;
+}
+function renderManage() {
+  const admin = isAdmin();
+  $('fAddRoom').hidden = !admin; $('fAddTeach').hidden = !admin;
+  $('manageNote').textContent = admin
+    ? 'Salę, ucznia lub nauczyciela można usunąć dopiero, gdy nie ma przypisanych zajęć.'
+    : 'Możesz zmieniać nazwę i kolor swojego nauczyciela, dodawać uczniów i usuwać tych, których sam dodałeś. Sale i pozostałych nauczycieli zmienia administrator.';
+  const rl = $('roomList'); rl.replaceChildren();
+  state.rooms.forEach(r => {
+    const li = el('li'); const c = el('input'); c.type = 'color'; c.value = r.color; c.disabled = !admin; c.setAttribute('aria-label', `Kolor sali ${r.name}`);
+    c.onchange = () => { r.color = c.value; save(); render(); };
+    li.append(c, admin ? nameInput(r, state.rooms, 'Sala') : el('span', 'nm', r.name));
+    if (admin) {
+      const del = el('button', '', '✕'); del.type = 'button'; del.setAttribute('aria-label', `Usuń salę ${r.name}`);
+      del.onclick = () => {
+        if (state.lessons.some(l => l.roomId === r.id)) return $('manageErr').textContent = `Sala „${r.name}” ma przypisane zajęcia.`;
+        state.rooms = state.rooms.filter(x => x.id !== r.id); $('manageErr').textContent = ''; save(); renderManage(); render();
+      };
+      li.append(del);
+    }
+    rl.append(li);
+  });
+  const sl = $('studList'); sl.replaceChildren();
+  [...state.students].sort((a, b) => a.name.localeCompare(b.name, 'pl')).forEach(s => {
+    const li = el('li'); const n = state.lessons.filter(l => l.studentId === s.id).length;
+    li.append(el('span', 'nm', s.name), el('span', 'muted', String(n)));
+    if (admin || (s.createdBy && s.createdBy === me.userId)) {
+      const del = el('button', '', '✕'); del.type = 'button'; del.setAttribute('aria-label', `Usuń ucznia ${s.name}`);
+      del.onclick = () => {
+        if (n) return $('manageErr').textContent = `${s.name} ma przypisane zajęcia (${n}).`;
+        state.students = state.students.filter(x => x.id !== s.id); $('manageErr').textContent = ''; save(); renderManage(); render();
+      };
+      li.append(del);
+    }
+    sl.append(li);
+  });
+  if (!state.students.length) sl.append(el('li', 'muted', 'Brak uczniów — dodaj tutaj albo wpisując w formularzu zajęć.'));
+  const tl = $('teachList'); tl.replaceChildren();
+  [...state.teachers].sort((a, b) => a.name.localeCompare(b.name, 'pl')).forEach(t => {
+    const li = el('li'); const n = state.lessons.filter(l => l.teacherId === t.id || l.subId === t.id).length;
+    const editable = admin || t.id === me.teacherId;
+    const c = el('input'); c.type = 'color'; c.value = teacherColor(t); c.disabled = !editable; c.setAttribute('aria-label', `Kolor nauczyciela ${t.name}`);
+    c.onchange = () => { t.color = c.value; save(); render(); };
+    li.append(c, editable ? nameInput(t, state.teachers, 'Nauczyciel') : el('span', 'nm', t.name));
+    if (!admin && t.id === me.teacherId) li.append(el('span', 'muted', 'to ty'));
+    li.append(el('span', 'muted', String(n)));
+    if (admin) {
+      const del = el('button', '', '✕'); del.type = 'button'; del.setAttribute('aria-label', `Usuń nauczyciela ${t.name}`);
+      del.onclick = () => {
+        if (n) return $('manageErr').textContent = `${t.name} ma przypisane zajęcia (${n}).`;
+        state.teachers = state.teachers.filter(x => x.id !== t.id); $('manageErr').textContent = ''; save(); renderManage(); render();
+      };
+      li.append(del);
+    }
+    tl.append(li);
+  });
+  if (!state.teachers.length) tl.append(el('li', 'muted', 'Brak nauczycieli — dodaje ich administrator.'));
+}
+$('fAddRoom').addEventListener('submit', ev => {
+  ev.preventDefault(); const v = $('newRoom').value.trim(); if (!v) return;
+  if (state.rooms.some(r => r.name.toLowerCase() === v.toLowerCase())) { $('manageErr').textContent = 'Taka sala już istnieje.'; return; }
+  state.rooms.push({ id: uid(), name: v, color: PALETTE[state.rooms.length % PALETTE.length] });
+  $('newRoom').value = ''; $('manageErr').textContent = ''; save(); renderManage(); render();
+});
+$('fAddStud').addEventListener('submit', ev => {
+  ev.preventDefault(); const v = $('newStud').value.trim(); if (!v) return;
+  if (state.students.some(s => s.name.toLowerCase() === v.toLowerCase())) { $('manageErr').textContent = 'Taki uczeń już istnieje.'; return; }
+  state.students.push({ id: uid(), name: v, createdBy: session ? session.user.id : '' });
+  $('newStud').value = ''; $('manageErr').textContent = ''; save(); renderManage(); render();
+});
+
+$('fAddTeach').addEventListener('submit', ev => {
+  ev.preventDefault(); const v = $('newTeach').value.trim(); if (!v) return;
+  if (state.teachers.some(t => t.name.toLowerCase() === v.toLowerCase())) { $('manageErr').textContent = 'Taki nauczyciel już istnieje.'; return; }
+  state.teachers.push({ id: uid(), name: v, color: nextTeacherColor(state.teachers) });
+  $('newTeach').value = ''; $('manageErr').textContent = ''; save(); renderManage(); render();
+});
+
+/* ---------- backup ---------- */
+$('btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = `plan-zajec-${iso(new Date())}.json`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('fImport').onchange = async ev => {
+  const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
+  try {
+    const s = JSON.parse(await file.text());
+    if (!valid(s)) throw new Error();
+    if (CLOUD) {
+      if (state.lessons.length) { $('backupErr').textContent = 'W wersji wspólnej kopię można wczytać tylko na pustym planie (żeby nie nadpisać cudzych zajęć).'; return; }
+      remapIds(norm(s)); if (!refsOk(s)) throw new Error();
+    }
+    const ok = await choose('Wczytać kopię?', `Zastąpi to obecne dane (${state.lessons.length} zajęć) danymi z pliku (${s.lessons.length} zajęć).`,
+      [['Anuluj', 'cancel'], ['Zastąp dane', 'ok', 'danger']]);
+    if (ok !== 'ok') return;
+    state = norm(s); save(); $('backupErr').textContent = ''; $('dBackup').close(); render(); toast('Wczytano kopię');
+  } catch (e) { $('backupErr').textContent = 'To nie jest poprawny plik kopii planu zajęć.'; }
+};
+
+/* ---------- wiring ---------- */
+document.querySelectorAll('dialog').forEach(d => {
+  d.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => d.close()));
+  d.addEventListener('mousedown', ev => { if (ev.target === d && (d.id === 'dManage' || d.id === 'dBackup' || d.id === 'dSummary')) d.close(); });
+});
+$('btnAdd').onclick = () => openLesson(null);
+$('btnManage').onclick = () => { $('manageErr').textContent = ''; renderManage(); $('dManage').showModal(); };
+$('btnBackup').onclick = () => { $('backupErr').textContent = ''; $('dBackup').showModal(); };
+$('vWeek').onclick = () => { view = 'week'; render(); };
+$('vDay').onclick = () => { view = 'day'; render(); };
+$('roomFilter').onchange = e => { roomFilter = e.target.value; render(); };
+$('teacherFilter').onchange = e => { teacherFilter = e.target.value; render(); };
+const step = dir => { cursor = addDays(cursor, dir * (view === 'week' ? 7 : 1)); render(); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('today').onclick = () => { cursor = new Date(); cursor.setHours(0,0,0,0); render(); };
+document.addEventListener('keydown', ev => {
+  if (document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (ev.key === 'ArrowLeft') step(-1); else if (ev.key === 'ArrowRight') step(1);
+});
+
+let toastT;
+function toast(msg, act) {
+  const t = $('toast'); t.replaceChildren(document.createTextNode(msg));
+  if (act) {
+    const b = el('button', 'toast-btn', act.label); b.type = 'button';
+    b.onclick = () => { act.fn(); t.classList.remove('show', 'act'); };
+    t.append(b);
+  }
+  t.classList.toggle('act', !!act); t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show', 'act'), act ? 7000 : 2600);
+}
+
+/* ---------- shared database (Supabase) ---------- */
+const ORDER = ['rooms', 'students', 'teachers', 'lessons', 'history'];
+const KEYS = { rooms: 'rooms', students: 'students', teachers: 'teachers', lessons: 'lessons', history: 'log' };
+const MAP = {
+  rooms: { toRow: x => ({ id: x.id, name: x.name, color: x.color }), fromRow: r => ({ id: r.id, name: r.name, color: r.color }) },
+  students: { toRow: x => ({ id: x.id, name: x.name, created_by: x.createdBy || null }), fromRow: r => ({ id: r.id, name: r.name, createdBy: r.created_by || '' }) },
+  teachers: { toRow: x => ({ id: x.id, name: x.name, color: x.color || null }), fromRow: r => ({ id: r.id, name: r.name, color: r.color || '' }) },
+  lessons: {
+    toRow: l => ({ id: l.id, student_id: l.studentId, teacher_id: l.teacherId || null, sub_teacher_id: l.subId || null, room_id: l.roomId, date: l.date,
+      start_time: l.start, end_time: l.end, notes: l.notes || '', series_id: l.seriesId || null, status: l.status || null,
+      cancel_by: l.cancelBy || null, cancel_note: l.cancelNote || null, cancelled_at: l.cancelledAt || null }),
+    fromRow: r => {
+      const l = { id: r.id, studentId: r.student_id, teacherId: r.teacher_id || '', subId: r.sub_teacher_id || '', roomId: r.room_id, date: r.date,
+        start: r.start_time, end: r.end_time, notes: r.notes || '', seriesId: r.series_id || null };
+      if (r.status) { l.status = r.status; l.cancelBy = r.cancel_by || ''; l.cancelNote = r.cancel_note || ''; l.cancelledAt = r.cancelled_at || ''; }
+      return l;
+    }
+  },
+  history: {
+    toRow: e => ({ id: e.id, ts: e.ts, type: e.type, text: e.text, author: e.author || null }),
+    fromRow: r => ({ id: r.id, ts: r.ts, type: r.type, text: r.text, author: r.author || null })
+  }
+};
+let remote = {}, entered = false, channel = null, dirty = false, syncBusy = false, needRender = false;
+let syncTimer = null, syncChain = Promise.resolve(), remoteTimer = null;
+
+const snapshot = () => Object.fromEntries(ORDER.map(t => [t, new Map(state[KEYS[t]].map(x => [x.id, JSON.stringify(MAP[t].toRow(x))]))]));
+function setSync(kind, msg) {
+  $('syncState').textContent = kind === 'saving' ? 'Zapisywanie…' : kind === 'saved' ? 'Zapisano ✓' : kind === 'error' ? 'Błąd zapisu' + (msg ? ': ' + msg : '') : '';
+}
+function scheduleSync() {
+  dirty = true; setSync('saving');
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => { syncChain = syncChain.then(syncNow); }, 200);
+}
+async function syncNow() {
+  dirty = false; syncBusy = true;
+  try {
+    const cur = snapshot(); const ins = {}, upd = {}, dels = {};
+    for (const t of ORDER) {
+      const before = remote[t] || new Map(); const rows = state[KEYS[t]];
+      ins[t] = rows.filter(x => !before.has(x.id)).map(MAP[t].toRow);
+      upd[t] = rows.filter(x => before.has(x.id) && before.get(x.id) !== cur[t].get(x.id)).map(MAP[t].toRow);
+      dels[t] = [...before.keys()].filter(id => !cur[t].has(id));
+    }
+    for (const t of ORDER) if (ins[t].length) { const { error } = await sb.from(t).insert(ins[t]); if (error) throw error; }
+    for (const t of ORDER) if (upd[t].length) {
+      const results = await Promise.all(upd[t].map(r => sb.from(t).update(r).eq('id', r.id).select('id')));
+      for (const { data, error } of results) {
+        if (error) throw error;
+        if (!data || !data.length) throw new Error('Brak uprawnień do zmiany tych danych.');
+      }
+    }
+    for (const t of [...ORDER].reverse()) if (dels[t].length) {
+      const { data, error } = await sb.from(t).delete().in('id', dels[t]).select('id');
+      if (error) throw error;
+      if ((data || []).length < dels[t].length) throw new Error('Brak uprawnień do usunięcia części danych.');
+    }
+    remote = cur; setSync(dirty ? 'saving' : 'saved');
+  } catch (e) {
+    console.error('Zapis do bazy nie powiódł się:', e);
+    const msg = [e.message, e.details, e.hint].filter(Boolean).join(' — ') || 'nieznany błąd';
+    toast('Nie udało się zapisać. Zmiana nie trafiła do bazy.');
+    try { await loadRemote(); refreshUI(); setSync('error', msg); }
+    catch (e2) { setSync('error', msg + ' (nie wczytano też danych z bazy: ' + (e2.message || 'błąd') + ')'); }
+  } finally { syncBusy = false; }
+}
+async function loadProfile() {
+  me = { role: 'tutor', teacherId: '', userId: session.user.id, email: session.user.email, known: false };
+  const { data, error } = await sb.from('profiles').select('*').eq('user_id', session.user.id).maybeSingle();
+  if (error) throw error;
+  if (data) me = { role: data.role === 'admin' ? 'admin' : 'tutor', teacherId: data.teacher_id || '', userId: session.user.id, email: session.user.email, known: true };
+}
+async function loadRemote() {
+  const tables = isAdmin() ? ORDER : ORDER.filter(t => t !== 'history');
+  const out = {};
+  for (const t of tables) {
+    let q = sb.from(t).select('*');
+    if (t === 'history') q = q.order('ts', { ascending: false }).limit(LOG_MAX);
+    const { data, error } = await q; if (error) throw error;
+    out[t] = data;
+  }
+  state = {
+    rooms: out.rooms.map(MAP.rooms.fromRow), students: out.students.map(MAP.students.fromRow),
+    teachers: out.teachers.map(MAP.teachers.fromRow), lessons: out.lessons.map(MAP.lessons.fromRow),
+    log: (out.history || []).map(MAP.history.fromRow)
+  };
+  remote = snapshot();
+  if (isAdmin() && ensureTeacherColors(state)) scheduleSync();
+}
+function refreshUI() { if (document.querySelector('dialog[open]')) needRender = true; else render(); }
+document.addEventListener('close', () => { if (needRender) { needRender = false; render(); } }, true);
+
+function subscribe() {
+  unsubscribe();
+  channel = sb.channel('plan-live').on('postgres_changes', { event: '*', schema: 'public' }, () => {
+    clearTimeout(remoteTimer);
+    remoteTimer = setTimeout(async () => {
+      if (dirty || syncBusy) return;
+      try { await loadRemote(); refreshUI(); } catch (e) { /* retry on next event */ }
+    }, 500);
+  }).subscribe();
+}
+function unsubscribe() { if (channel) { sb.removeChannel(channel); channel = null; } }
+
+function remapIds(s) {
+  const m = new Map(); const nid = id => { if (!id) return id; if (!m.has(id)) m.set(id, uid()); return m.get(id); };
+  s.rooms.forEach(r => { r.id = nid(r.id); });
+  s.students.forEach(r => { r.id = nid(r.id); r.createdBy = me.userId || ''; });
+  s.teachers.forEach(r => { r.id = nid(r.id); });
+  s.lessons.forEach(l => { l.id = nid(l.id); l.studentId = nid(l.studentId); l.teacherId = nid(l.teacherId); l.subId = nid(l.subId); l.roomId = nid(l.roomId); if (l.seriesId) l.seriesId = nid(l.seriesId); });
+  s.log.forEach(e => { e.id = nid(e.id); });
+  return s;
+}
+const refsOk = s => s.lessons.every(l => s.rooms.some(r => r.id === l.roomId) && s.students.some(x => x.id === l.studentId)
+  && (!l.teacherId || s.teachers.some(t => t.id === l.teacherId)) && (!l.subId || s.teachers.some(t => t.id === l.subId)));
+
+function showAuth(msg) { $('app').hidden = true; $('auth').hidden = false; $('aErr').textContent = msg || ''; }
+async function enter() {
+  if (entered) return; entered = true;
+  $('auth').hidden = true; $('app').hidden = false;
+  $('btnLogout').hidden = false;
+  $('backupNote').textContent = 'Dane są we wspólnej bazie (Supabase), więc widzą je wszyscy korepetitorzy. Kopię warto pobierać od czasu do czasu na wszelki wypadek.'.replace('korepetitorzy', 'korepetytorzy');
+  try {
+    await loadProfile();
+    await loadRemote(); subscribe();
+    if (!me.known) toast('Twoje konto nie ma jeszcze ustawionej roli. Możesz tylko oglądać plan.');
+  } catch (e) { toast('Nie udało się wczytać danych: ' + (e.message || 'błąd')); }
+  $('btnLogout').textContent = `Wyloguj (${session.user.email.split('@')[0]}${isAdmin() ? ', admin' : ''})`;
+  render(); scrollNow();
+}
+function leave() {
+  entered = false; unsubscribe(); state = emptyState(); remote = {}; session = null;
+  me = { role: 'tutor', teacherId: '', userId: null, email: '', known: false };
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  $('btnLogout').hidden = true; showAuth();
+}
+$('fAuth').addEventListener('submit', async ev => {
+  ev.preventDefault(); if (!sb) return;
+  $('aErr').textContent = ''; $('aBtn').disabled = true;
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email: $('aEmail').value.trim(), password: $('aPass').value });
+    if (error) throw error;
+    session = data.session; $('aPass').value = ''; await enter();
+  } catch (e) {
+    $('aErr').textContent = /invalid/i.test(e.message || '') ? 'Nieprawidłowy e-mail lub hasło.' : 'Nie udało się zalogować: ' + (e.message || 'błąd');
+  } finally { $('aBtn').disabled = false; }
+});
+$('btnLogout').addEventListener('click', async () => { if (sb) await sb.auth.signOut(); leave(); });
+
+/* ----- panel użytkowników (admin) ----- */
+async function openUsers() {
+  $('usersErr').textContent = ''; $('usersBox').replaceChildren(el('p', 'muted', 'Wczytywanie…')); $('dUsers').showModal();
+  const { data, error } = await sb.from('profiles').select('*').order('email');
+  const box = $('usersBox'); box.replaceChildren();
+  if (error) { $('usersErr').textContent = 'Nie udało się wczytać użytkowników: ' + error.message; return; }
+  const t = el('table', 'st users'); const hr = el('tr');
+  ['Konto', 'Rola', 'Nauczyciel'].forEach(h => { const th = el('th', '', h); th.scope = 'col'; hr.append(th); });
+  const hd = el('thead'); hd.append(hr); t.append(hd);
+  const tb = el('tbody');
+  data.forEach(p => {
+    const tr = el('tr');
+    const rs = el('select'); rs.setAttribute('aria-label', `Rola: ${p.email}`);
+    rs.add(new Option('Korepetytor', 'tutor')); rs.add(new Option('Admin', 'admin')); rs.value = p.role;
+    rs.disabled = p.user_id === me.userId;
+    const ts = el('select'); ts.setAttribute('aria-label', `Nauczyciel: ${p.email}`);
+    ts.add(new Option('— brak —', '')); state.teachers.forEach(x => ts.add(new Option(x.name, x.id))); ts.value = p.teacher_id || '';
+    const save1 = async () => {
+      $('usersErr').textContent = '';
+      const patch = { role: rs.value, teacher_id: ts.value || null };
+      const res = await sb.from('profiles').update(patch).eq('user_id', p.user_id).select('user_id');
+      if (res.error || !res.data || !res.data.length) {
+        $('usersErr').textContent = 'Nie udało się zapisać zmiany' + (res.error ? ': ' + res.error.message : '.');
+        rs.value = p.role; ts.value = p.teacher_id || '';
+      } else { p.role = patch.role; p.teacher_id = patch.teacher_id; toast('Zapisano uprawnienia'); }
+    };
+    rs.onchange = save1; ts.onchange = save1;
+    const c1 = el('td', '', p.email || p.user_id); const c2 = el('td'); c2.append(rs); const c3 = el('td'); c3.append(ts);
+    tr.append(c1, c2, c3); tb.append(tr);
+  });
+  t.append(tb); box.append(t);
+  if (!data.length) box.append(el('p', 'muted', 'Brak użytkowników.'));
+}
+$('btnUsers').addEventListener('click', openUsers);
+
+function loadSupabaseLib() {
+  return new Promise((res, rej) => {
+    if (window.supabase) return res();
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
+    s.onload = res; s.onerror = () => rej(new Error('lib')); document.head.append(s);
+  });
+}
+const scrollNow = () => { $('scroll').scrollTop = Math.max(0, (new Date().getHours() - 8) * HOUR_PX); };
+async function boot() {
+  if (!CLOUD) { render(); scrollNow(); return; }
+  me = { role: 'tutor', teacherId: '', userId: null, email: '', known: false };
+  showAuth();
+  try { await loadSupabaseLib(); } catch (e) { showAuth('Nie udało się wczytać biblioteki Supabase. Sprawdź połączenie z internetem.'); $('aBtn').disabled = true; return; }
+  sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+  sb.auth.onAuthStateChange(evt => { if (evt === 'SIGNED_OUT' && entered) leave(); });
+  const { data } = await sb.auth.getSession();
+  session = data.session;
+  if (session) await enter();
+}
+boot();
+setInterval(() => { if (!document.querySelector('dialog[open]') && !$('grid').contains(document.activeElement)) renderGrid(); }, 60000);
+})();
+</script>
+</body>
+</html>
